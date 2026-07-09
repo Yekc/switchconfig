@@ -1,0 +1,50 @@
+{
+    "system": {
+        "hostname": "Stratix5200",
+        "enable_secret": "SeracStratix5200"
+    },
+    "management": {
+        "vlan": "10",
+        "ip": "192.168.10.1",
+        "subnet_mask": "255.255.255.0",
+        "default_gateway": "192.168.10.1",
+        "dns_server": "8.8.8.8",
+        "exclude_ip": true,
+        "enable_ssh": true
+    },
+    "users": [
+        {
+            "username": "admin",
+            "password": "SeracStratix5200",
+            "privilege": 15
+        }
+    ],
+    "vlans": [
+        {
+            "id": 10,
+            "name": "testvlan"
+        }
+    ],
+    "interfaces": [
+        {
+            "port": "g1/1",
+            "description": "testport",
+            "enabled": true,
+            "speed": "Auto",
+            "duplex": "Auto",
+            "mode": "Access",
+            "access_vlan": "10",
+            "native_vlan": "1",
+            "allowed_vlans": "All"
+        }
+    ],
+    "dhcp_pools": [
+        {
+            "name": "testpool",
+            "network": "192.168.10.0",
+            "mask": "255.255.255.0",
+            "gateway": "192.168.10.1",
+            "dns": "8.8.8.8"
+        }
+    ]
+}
