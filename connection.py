@@ -2,7 +2,9 @@ import paramiko
 import serial
 import time
 
-########## CONNECTION MANAGEMENT ##########
+
+
+##### Connection Management #####
 
 def connect_ssh(host: str, port: int, username: str, password: str):
     client = paramiko.SSHClient()
@@ -59,7 +61,8 @@ def disconnect(conn):
         print(">>> SSH connection closed.")
 
 
-########## UNIFIED I/O HELPERS ##########
+
+##### I/O Helpers #####
 
 def write_data(conn, data: bytes):
     """Writes data to either Serial or SSH connection."""
@@ -107,7 +110,8 @@ def send_command(conn, command, wait_time=0.5):
     return output
 
 
-########## CONFIGURATION LOGIC ##########
+
+##### Configuration Logic #####
 
 def factory_reset(conn, enable_secret=""):
     """
@@ -462,15 +466,3 @@ def apply_configuration(conn, config):
     send_command(conn, "end") 
     send_command(conn, "write memory", wait_time=3) 
     print(">>> Configuration complete!")
-
-
-########## UTILITIES FOR UI ##########
-
-def is_valid_stratix_password(password):
-    """Keep this so your UI can use it to validate text inputs before running the config."""
-    if len(password) < 10 or len(password) > 32: return False
-    if "cisco" in password.lower(): return False
-    if not any(c.isupper() for c in password): return False
-    if not any(c.islower() for c in password): return False
-    if not any(c.isdigit() for c in password): return False
-    return True
