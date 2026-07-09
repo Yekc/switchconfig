@@ -7,6 +7,10 @@ import json
 import connection
 import sys
 
+
+
+# UI Config
+
 WINDOW_TITLE = "Switch Configurator"
 
 LIST_HEIGHT_SMALL = 8
@@ -31,8 +35,11 @@ NO_PAD_GRID = {
 }
 
 
+
+# Helpers
+
 class TextRedirector:
-    """Redirects standard terminal output to a Tkinter text widget safely across execution threads."""
+    """Redirects standard terminal output to a Tkinter text widget."""
     def __init__(self, widget, root):
         self.widget = widget
         self.root = root
@@ -58,12 +65,15 @@ class TextRedirector:
         pass
 
 
-class MainWindow:
 
+# Main Window
+
+class MainWindow:
     def __init__(self, root):
         self.root = root
         self.root.title(WINDOW_TITLE)
         
+        # Window dimensions depending on what tab is open
         self.tab_dimensions = {
             "System": (360, 120),
             "Users": (360, 200),
@@ -73,36 +83,39 @@ class MainWindow:
             "DHCP": (370, 200),
             "Deploy": (900, 690)
         }
-
         initial_w, initial_h = self.tab_dimensions["System"]
         self.root.geometry(f"{initial_w}x{initial_h}")
         self.root.resizable(False, False)
 
+        # List inputs
         self.users = []
         self.vlans = []
         self.interfaces = []
         self.dhcp_pools = []
         
-        # Cross-thread tracking for active deployment processes
+        # Connection
         self.active_connection = None
         self.abort_flag = False
 
         self.create_widgets()
-        self.create_menu()
 
+        # Redirect print() to the deploy log
         sys.stdout = TextRedirector(self.ui_deploy_log, self.root)
         sys.stderr = TextRedirector(self.ui_deploy_log, self.root)
 
-    def create_menu(self):
-        menubar=tk.Menu(self.root)
-        file_menu=tk.Menu(menubar,tearoff=False)
-        file_menu.add_command(label="Import Configuration...",command=self.import_config)
-        file_menu.add_command(label="Export Configuration...",command=self.export_config)
-        file_menu.add_separator()
-        file_menu.add_command(label="Exit",command=self.root.destroy)
-        menubar.add_cascade(label="File",menu=file_menu)
-        self.root.config(menu=menubar)
 
+
+    ##### UI Methods #####
+
+    def on_tab_change(self, event):
+        current_tab_id = self.notebook.select()
+        tab_title = self.notebook.tab(current_tab_id, "text")
+        width, height = self.tab_dimensions.get(tab_title, (400, 400))
+        self.root.geometry(f"{width}x{height}")
+
+
+    # Config JSON
+    
     def get_current_config_dict(self):
         """Constructs a consolidated dictionary of all configurations currently in the fields."""
         return {
@@ -152,29 +165,8 @@ class MainWindow:
         self.dhcp_pools=cfg.get("dhcp_pools",[])
         self.refresh_users();self.refresh_vlans();self.refresh_interfaces();self.refresh_dhcp()
 
-    def create_widgets(self):
-        self.notebook = ttk.Notebook(self.root)
-        self.notebook.pack(fill="both", expand=True)
-        self.notebook.bind("<<NotebookTabChanged>>", self.on_tab_change)
 
-        self.create_system_tab()
-        self.create_users_tab()
-        self.create_management_tab()
-        self.create_vlans_tab()
-        self.create_interfaces_tab()
-        self.create_dhcp_tab()
-        self.create_deploy_tab()
-
-    def on_tab_change(self, event):
-        current_tab_id = self.notebook.select()
-        tab_title = self.notebook.tab(current_tab_id, "text")
-        width, height = self.tab_dimensions.get(tab_title, (400, 400))
-        self.root.geometry(f"{width}x{height}")
-
-    def new_tab(self, title):
-        frame = ttk.Frame(self.notebook)
-        self.notebook.add(frame, text=title)
-        return frame
+    # List refreshing
 
     def refresh_users(self):
         self.ui_users.delete(0, tk.END)
@@ -196,8 +188,10 @@ class MainWindow:
         self.ui_dhcp.delete(0, tk.END)
         for pool in self.dhcp_pools:
             self.ui_dhcp.insert(tk.END, pool['name'])
+    
 
-    ##### User Functions
+    # Users tab functions
+
     def ui_users_add(self):
         username = self.ui_username_value.get().strip()
         if username == "": return
@@ -239,7 +233,9 @@ class MainWindow:
         self.ui_password_value.set(user["password"])
         self.ui_privilege_value.set(str(user["privilege"]))
 
-    ##### VLAN Functions
+
+    # VLANs tab functions
+
     def ui_vlans_add(self):
         name = self.ui_vlan_name_value.get().strip()
         vlan_id = self.ui_vlan_id_value.get().strip()
@@ -274,7 +270,9 @@ class MainWindow:
         self.ui_vlan_id_value.set(str(vlan["id"]))
         self.ui_vlan_name_value.set(vlan["name"])
 
-    ##### Interface Functions
+
+    # Interfaces tab functions
+
     def ui_interface_mode_toggle(self, event=None):
         mode = self.ui_int_mode_value.get()
         if mode == "Access":
@@ -344,7 +342,9 @@ class MainWindow:
         self.ui_int_allowed_vlans_value.set(interface["allowed_vlans"])
         self.ui_interface_mode_toggle()
 
-    ##### DHCP Functions
+
+    # DHCP tab functions
+
     def ui_dhcp_add(self):
         name = self.ui_dhcp_name_value.get().strip()
         if not name: return
@@ -392,7 +392,9 @@ class MainWindow:
         self.ui_dhcp_gateway_value.set(pool["gateway"])
         self.ui_dhcp_dns_value.set(pool["dns"])
 
-    ##### Deploy Functions
+
+    # Deploy tab functions
+
     def ui_deploy_method_toggle(self, event=None):
         method = self.ui_deploy_method_value.get()
         if method == "SSH":
@@ -568,7 +570,49 @@ class MainWindow:
         else:
             print(f"\n>>> WARNING: {method} Connection failed. Deployment routine aborted.")
 
-    ##### Tabs
+
+
+    ##### UI Elements #####
+
+    def create_widgets(self):
+        # Tab widget
+        self.notebook = ttk.Notebook(self.root)
+        self.notebook.pack(fill="both", expand=True)
+        self.notebook.bind("<<NotebookTabChanged>>", self.on_tab_change)
+
+        # Tabs
+        self.create_system_tab()
+        self.create_users_tab()
+        self.create_management_tab()
+        self.create_vlans_tab()
+        self.create_interfaces_tab()
+        self.create_dhcp_tab()
+        self.create_deploy_tab()
+
+        # Menu strip
+        self.create_menu()
+
+
+    # Menu strip
+
+    def create_menu(self):
+        menubar=tk.Menu(self.root)
+        file_menu=tk.Menu(menubar,tearoff=False)
+        file_menu.add_command(label="Import Configuration...",command=self.import_config)
+        file_menu.add_command(label="Export Configuration...",command=self.export_config)
+        file_menu.add_separator()
+        file_menu.add_command(label="Exit",command=self.root.destroy)
+        menubar.add_cascade(label="File",menu=file_menu)
+        self.root.config(menu=menubar)
+    
+
+    # Tabs
+
+    def new_tab(self, title):
+        frame = ttk.Frame(self.notebook)
+        self.notebook.add(frame, text=title)
+        return frame
+
     def create_system_tab(self):
         frame = self.new_tab("System")
         ttk.Label(frame, text="Hostname").grid(row=0, column=0, **GRID)
@@ -615,7 +659,7 @@ class MainWindow:
         ttk.Checkbutton(frame, text="Exclude Management IP from DHCP Pools", variable=self.ui_exclude_ip_var).grid(row=5, column=0, columnspan=2, **GRID)
         
         self.ui_enable_ssh_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(frame, text="Enable SSH Service Profile Configuration", variable=self.ui_enable_ssh_var).grid(row=6, column=0, columnspan=2, **GRID)
+        ttk.Checkbutton(frame, text="Enable SSH Configuration", variable=self.ui_enable_ssh_var).grid(row=6, column=0, columnspan=2, **GRID)
 
     def create_vlans_tab(self):
         frame = self.new_tab("VLANs")
@@ -687,14 +731,12 @@ class MainWindow:
         right_panel.columnconfigure(0, weight=1)
         right_panel.rowconfigure(1, weight=1)
         
-        # Connection Method
         method_frame = ttk.LabelFrame(left_panel, text="Connection Method")
         method_frame.grid(row=0, column=0, **GRID_WE)
         self.ui_deploy_method_value = tk.StringVar(value="SSH")
         ttk.Radiobutton(method_frame, text="SSH", variable=self.ui_deploy_method_value, value="SSH", command=self.ui_deploy_method_toggle).grid(row=0, column=0, **GRID)
         ttk.Radiobutton(method_frame, text="Serial", variable=self.ui_deploy_method_value, value="Serial", command=self.ui_deploy_method_toggle).grid(row=0, column=1, **GRID)
         
-        # Connection Details (Updated with Checkbox and incremented row indices)
         conn_frame = ttk.LabelFrame(left_panel, text="Target Device Details")
         conn_frame.grid(row=1, column=0, **GRID_WE)
         
@@ -752,14 +794,12 @@ class MainWindow:
         self.ui_deploy_flow = ttk.Combobox(conn_frame, textvariable=self.ui_deploy_flow_value, values=["None", "XON/XOFF", "RTS/CTS", "DSR/DTR"], width=17, state="readonly")
         self.ui_deploy_flow.grid(row=10, column=1, **GRID)
         
-        # Configuration Buttons
         btn_frame = ttk.Frame(left_panel)
         btn_frame.grid(row=2, column=0, pady=(10, 0), sticky="we")
         btn_frame.columnconfigure(0, weight=1); btn_frame.columnconfigure(1, weight=1)
         ttk.Button(btn_frame, text="Generate Config", command=self.ui_deploy_generate).grid(row=0, column=0, padx=(0, 2), sticky="we")
         ttk.Button(btn_frame, text="Deploy Configuration", command=self.ui_deploy_push).grid(row=0, column=1, padx=(2, 0), sticky="we")
         
-        # Fixed Reset Frame Interface Layout
         reset_frame = ttk.LabelFrame(left_panel, text="Reset Switch")
         reset_frame.grid(row=3, column=0, pady=(10, 0), sticky="we")
         reset_frame.columnconfigure(0, weight=1); reset_frame.columnconfigure(1, weight=1)
@@ -787,7 +827,6 @@ class MainWindow:
 
         tk.Button(left_panel, text="Abort Connection", command=self.ui_deploy_abort_action, fg="#ff2222").grid(row=4, column=0, pady=(15, 0), sticky="we")
         
-        # Log Output UI
         ttk.Label(right_panel, text="Deployment Log:").grid(row=0, column=0, sticky="w", pady=(0, 4))
         self.ui_deploy_log = tk.Text(right_panel, state="disabled", background="#000000", foreground="#00ff00", wrap="word")
         self.ui_deploy_log.grid(row=1, column=0, sticky="nsew")
